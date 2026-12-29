@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>Private page</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:28px;background:#f3f7f8;color:#14213d;font:19px/1.45 "Gill Sans","Gill Sans Nova","Gill Sans MT","Avenir Next",system-ui,sans-serif}
+main{width:min(420px,100%)}h1{font-size:46px;line-height:1.05;letter-spacing:-.01em;margin:0}p{margin:12px 0 0;color:#4b5672}
+.lines{display:grid;margin-bottom:30px}.lines i{height:8px}
+label{display:block;font-weight:600;margin:28px 0 7px}
+input{width:100%;font:inherit;font-size:22px;padding:12px 14px;border:2px solid #14213d;border-radius:10px;background:#fff;color:inherit}
+input:focus-visible,button:focus-visible{outline:4px solid #8fb8e8;outline-offset:2px}
+button{width:100%;margin-top:14px;font:inherit;font-weight:600;padding:14px;border:0;border-radius:10px;background:#14213d;color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}#say{min-height:28px;color:#a3271b}#say.wait{color:#4b5672}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style></head><body><main>
+<div class="lines" aria-hidden="true"><i style="background:#0a8f96"></i><i style="background:#2f5fb3"></i><i style="background:#d23b2c"></i><i style="background:#4d8b3c"></i><i style="background:#eda21a"></i><i style="background:#8a4a9f"></i></div>
+<h1>This page is private</h1><p>Type the password you were sent. Capitals and dashes don’t matter.</p>
+<form id="f"><input class="vh" type="text" name="username" autocomplete="username" value="family" tabindex="-1" aria-hidden="true">
+<label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button id="b">Open</button><p id="say" role="status"></p></form>
+<noscript><p>This page needs JavaScript to unlock.</p></noscript></main>
+<script>
+(() => {
+  const el = id => document.getElementById(id), say = (t, wait) => { el('say').textContent = t; el('say').className = wait ? 'wait' : ''; };
+  const load = () => fetch('site.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
+  let file = load(); file.catch(() => {});
+  el('f').onsubmit = async e => {
+    e.preventDefault(); el('b').disabled = true; say('Opening. This can take a few seconds.', true);
+    let data, html;
+    try { data = await file; } catch (x) { file = load(); file.catch(() => {}); el('b').disabled = false; return say('The page didn’t download. Check your connection and try again.'); }
+    try {
+      const word = new TextEncoder().encode(el('p').value.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const base = await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: data.slice(0, 16), iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.slice(28)));
+    } catch (x) { el('b').disabled = false; el('p').select(); return say('That password didn’t work. Try again.'); }
+    document.open(); document.write(html); document.close(); scrollTo(0, 0);
+  };
+})();
+</script></body></html>
